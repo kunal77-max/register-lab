@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="840" viewBox="0 0 1400 840" role="img" aria-labelledby="title desc">
+<title id="title">Register Lab architecture</title>
+<desc id="desc">React and Cytoscape browser interface communicates with an Express API. Express validates TAC and register budget, invokes the compiled C++17 engine. The engine parses TAC, computes liveness, builds an interference graph, and runs source-order Greedy, degree-first Greedy, and bounded Backtracking. JSON results return to the interface for visualization.</desc>
+<defs>
+<marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#39735d"/></marker>
+<style>
+.title{font:700 32px Arial;fill:#173b30}.sub{font:16px Arial;fill:#52675e}.h{font:700 19px Arial;fill:#173b30}.t{font:14px Arial;fill:#40564d}.small{font:12px Arial;fill:#52675e}
+.box{fill:#fff;stroke:#b8cfc2;stroke-width:2;rx:16}.green{fill:#e8f4e9;stroke:#79a98c;stroke-width:2;rx:16}.dark{fill:#173b30;stroke:#173b30;stroke-width:2;rx:16}.dh{font:700 19px Arial;fill:#fff}.dt{font:14px Arial;fill:#e0eee4}.arrow{stroke:#39735d;stroke-width:3;fill:none;marker-end:url(#arr)}
+</style></defs>
+<rect width="1400" height="840" fill="#f7f8f3"/>
+<text x="60" y="62" class="title">Register Lab — System Architecture</text>
+<text x="60" y="92" class="sub">Interactive compiler register-allocation workbench</text>
+
+<rect x="70" y="155" width="350" height="155" class="dark"/>
+<text x="100" y="198" class="dh">Browser UI</text>
+<text x="100" y="229" class="dt">React · Vite · JavaScript</text>
+<text x="100" y="257" class="dt">TAC editor · K selector · result comparison</text>
+<text x="100" y="284" class="dt">Liveness trace · Cytoscape graph</text>
+
+<rect x="525" y="155" width="350" height="155" class="green"/>
+<text x="555" y="198" class="h">Express API Server</text>
+<text x="555" y="229" class="t">Node.js · Express</text>
+<text x="555" y="257" class="t">POST /api/analyze</text>
+<text x="555" y="284" class="t">Validates input · invokes native process</text>
+
+<rect x="980" y="155" width="350" height="155" class="box"/>
+<text x="1010" y="198" class="h">C++17 Allocator CLI</text>
+<text x="1010" y="229" class="t">Compiled native executable</text>
+<text x="1010" y="257" class="t">Receives TAC and register budget K</text>
+<text x="1010" y="284" class="t">Returns structured JSON results</text>
+
+<path d="M420 230 H525" class="arrow"/><text x="445" y="212" class="small">HTTP / JSON</text>
+<path d="M875 230 H980" class="arrow"/><text x="900" y="212" class="small">spawn process</text>
+
+<rect x="70" y="420" width="280" height="160" class="box"/>
+<text x="95" y="462" class="h">1. TAC Parser</text>
+<text x="95" y="493" class="t">Checks syntax and limits</text>
+<text x="95" y="521" class="t">Extracts USE and DEF sets</text>
+<text x="95" y="549" class="t">Reports line-level errors</text>
+
+<rect x="390" y="420" width="280" height="160" class="green"/>
+<text x="415" y="462" class="h">2. Liveness Analysis</text>
+<text x="415" y="493" class="t">Reverse pass over instructions</text>
+<text x="415" y="521" class="t">Computes LIVE-IN and LIVE-OUT</text>
+<text x="415" y="549" class="t">Straight-line TAC model</text>
+
+<rect x="710" y="420" width="280" height="160" class="box"/>
+<text x="735" y="462" class="h">3. Interference Graph</text>
+<text x="735" y="493" class="t">Variables become vertices</text>
+<text x="735" y="521" class="t">Conflicting live values form edges</text>
+<text x="735" y="549" class="t">Builds adjacency lists</text>
+
+<rect x="1030" y="420" width="300" height="160" class="green"/>
+<text x="1055" y="462" class="h">4. Coloring Algorithms</text>
+<text x="1055" y="493" class="t">Greedy — source order</text>
+<text x="1055" y="521" class="t">Greedy — degree-first</text>
+<text x="1055" y="549" class="t">Bounded Backtracking</text>
+
+<path d="M1155 310 V365 H210 V420" class="arrow"/><text x="620" y="354" class="small">TAC source + K</text>
+<path d="M350 500 H390" class="arrow"/>
+<path d="M670 500 H710" class="arrow"/>
+<path d="M990 500 H1030" class="arrow"/>
+
+<rect x="390" y="665" width="620" height="115" class="dark"/>
+<text x="425" y="708" class="dh">Analysis JSON Response</text>
+<text x="425" y="739" class="dt">Liveness sets · graph edges · register assignments · status · timing</text>
+<text x="425" y="763" class="dt">Returned to the UI for tables, comparisons and graph coloring</text>
+<path d="M1180 580 V620 H700 V665" class="arrow"/>
+<path d="M390 722 H245 V310" class="arrow"/>
+<text x="90" y="680" class="small">Rendered in the browser</text>
+<text x="70" y="815" class="small">Build: npm run build compiles the C++ engine and bundles the Vite frontend. Runtime: Express serves the UI and analysis endpoint.</text>
+</svg>

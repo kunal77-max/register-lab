@@ -1,40 +1,243 @@
 # Register Lab
 
-A DAA course project that assigns a limited number of registers to straight-line three-address code (TAC). C++17 parses the program, computes liveness, builds the interference graph and runs both coloring algorithms. Express invokes the engine and serves the React application built by Vite. Cytoscape.js draws the graph.
+**A visual workbench for compiler register allocation.**
 
-## Run on Windows in VS Code
+Register Lab is a Design and Analysis of Algorithms (DAA) course project that demonstrates how a compiler can assign a limited number of registers to variables in straight-line three-address code (TAC). It traces variable liveness, builds an interference graph, and compares two Greedy vertex orders with a bounded Backtracking search.
 
-1. Extract the entire ZIP. In VS Code, open the **RegisterLab** folder containing `package.json`.
-2. Install Node.js with npm (Node 22 or 24) and a C++17 compiler such as MinGW-w64 g++. Make sure the directory containing `g++.exe` is on PATH. Open a fresh **Command Prompt** terminal in VS Code after changing PATH.
-3. Check the tools, then build and launch the app from that folder.
+<p align="center">
+  <img src="docs/images/register-lab-workbench.webp" alt="Register Lab allocation workbench showing TAC input and an interference graph" width="100%">
+</p>
 
-```bat
-node --version
-npm --version
-g++ --version
+<p align="center">
+  <strong>C++17 algorithm engine</strong> · <strong>React interface</strong> · <strong>Express API</strong> · <strong>Cytoscape.js graph visualization</strong>
+</p>
+
+## Project overview
+
+Register allocation is the compiler task of mapping program variables to a limited set of CPU registers. Two variables that need to hold different live values at the same time cannot share a register.
+
+Register Lab makes this process visible:
+
+1. Enter or select a TAC program.
+2. Compute `USE`, `DEF`, `LIVE-IN`, and `LIVE-OUT` sets.
+3. Build an interference graph in which adjacent vertices represent variables that cannot share a register.
+4. Compare source-order Greedy, degree-first Greedy, and Backtracking.
+5. Inspect the graph coloring, register assignments, and edge constraints for a chosen register budget `K`.
+
+This is an educational simulator for a restricted straight-line TAC model, not a production compiler backend.
+
+## Features
+
+- **TAC editor and examples:** load built-in programs, edit the source, and choose the available register budget.
+- **Liveness analysis:** display instruction-level `USE`, `DEF`, `IN`, and `OUT` sets.
+- **Interference graph:** visualize variables and conflicts using Cytoscape.js.
+- **Three allocation strategies:**
+  - Greedy in first-definition (source) order.
+  - Greedy in descending-degree order, with alphabetical tie-breaking.
+  - Bounded Backtracking using degree-first order.
+- **Side-by-side comparison:** inspect register counts, feasibility status, and algorithm work.
+- **Register mapping:** view assignments and graph edges.
+- **Input validation:** receive line-specific diagnostics for invalid TAC and out-of-range register budgets.
+- **Benchmarking and tests:** run repeatable benchmarks and regression tests for the engine.
+
+## Architecture
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Register Lab architecture: React and Cytoscape frontend, Express API, C++17 engine, liveness and graph coloring algorithms" width="100%">
+</p>
+
+### Component responsibilities
+
+| Component | Responsibility |
+|---|---|
+| `web/` | React interface, TAC input, liveness trace, algorithm comparison and graph controls. |
+| `web/Graph.jsx` | Interference graph visualization using Cytoscape.js. |
+| `server.mjs` | Express server, `/api/analyze` endpoint, C++ process invocation and static frontend hosting. |
+| `engine/analysis.cpp` | TAC parsing, `USE`/`DEF`, liveness analysis and interference graph construction. |
+| `engine/coloring.cpp` | Greedy coloring, bounded Backtracking, coloring validation and timing. |
+| `engine/main.cpp` | Command-line interface and JSON output. |
+| `scripts/` | Build and run helpers, plus benchmark execution. |
+| `examples/` | Small TAC programs designed to demonstrate allocation cases. |
+| `tests/` | Automated engine regression tests. |
+
+## Algorithms explained
+
+### 1. Liveness analysis
+
+The engine processes the straight-line instruction sequence backwards. For each instruction:
+
+\[
+OUT[i] = IN[i+1]
+\]
+
+\[
+IN[i] = USE[i] \cup (OUT[i] - DEF[i])
+\]
+
+A single reverse pass is sufficient for this project’s straight-line model because each instruction has only the next instruction as its successor.
+
+### 2. Interference graph construction
+
+- Each variable becomes a vertex.
+- An undirected edge connects two variables when they must hold distinct live values at the same time.
+- For each assignment to destination `x`, the implementation connects `x` to every other variable in that instruction's `LIVE-OUT` set.
+- This also accounts for writes to destinations that are never subsequently read.
+
+The resulting graph is the input to the coloring algorithms.
+
+### 3. Greedy coloring
+
+The same smallest-available-color strategy is run with two vertex orders:
+
+- **Source order:** variables are visited by their first definition.
+- **Degree-first:** variables are visited by descending graph degree; alphabetical order breaks ties.
+
+Greedy is fast, but its result depends on vertex order. It can use more colors than necessary, even when a valid coloring within the register budget exists.
+
+### 4. Backtracking
+
+Backtracking tries to color vertices in degree-first order while respecting the register budget `K`. It prunes equivalent color names by trying at most one previously unused color at each step.
+
+- `fits`: a valid coloring using at most `K` registers was found.
+- `impossible`: the bounded search exhausted all possibilities, proving no coloring exists for this graph and budget.
+- `inconclusive`: the search reached its 100,000-assignment budget before proving either outcome.
+
+The solver stops at the first valid assignment; it does not necessarily find a minimum-color solution.
+
+### 5. Spill candidate
+
+When Backtracking proves the graph cannot be colored with `K` registers, the engine reports a highest-degree variable as a first spill candidate (alphabetical tie-break). It does not rewrite the program with loads/stores and does not guarantee a minimum-spill solution.
+
+## Demonstration scenarios
+
+The built-in examples are intended to make the algorithm differences easy to explain in a course presentation.
+
+| Example | What it demonstrates |
+|---|---|
+| Register reuse | Non-interfering variables can reuse the same register; reducing `K` can demonstrate a shortage. |
+| Greedy misses a fit | Source-order Greedy and Backtracking fit in two colors, while degree-first Greedy uses three. |
+| Three live values | Three simultaneously live values form a triangle and cannot fit into two registers. |
+| Unused write | A destination that is never read can still interfere with a value that remains live. |
+| Fibonacci sum | A larger example for inspecting the liveness trace and allocation comparison. |
+
+## Technology stack
+
+- **Algorithm engine:** C++17
+- **Frontend:** React 19, Vite 6, JavaScript
+- **Graph visualization:** Cytoscape.js
+- **Backend:** Node.js, Express 5
+- **Testing:** Node.js built-in test runner (`node:test`)
+- **Build tooling:** npm scripts and g++
+
+## Getting started
+
+### Prerequisites
+
+- Node.js `>=22.12.0` and npm.
+- A C++17 compiler available on `PATH` (for example, MinGW-w64 `g++` on Windows).
+- Git, if cloning the repository.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/kunal77-max/register-lab.git
+cd register-lab
+```
+
+### 2. Install dependencies
+
+```bash
 npm ci
+```
+
+### 3. Build the C++ engine and frontend
+
+```bash
 npm run build
+```
+
+This compiles the C++17 allocator into `build/` and creates the frontend production bundle in `dist/`.
+
+### 4. Start the application
+
+```bash
 npm start
 ```
 
-Open **http://localhost:3000**. Keep the terminal open. Press Ctrl+C to stop the server. The first dependency install needs internet access. After installation and build, the application runs locally. On later launches use `npm start`. Run `npm run build` again after editing the C++ or frontend source.
+Open **http://localhost:3000** in your browser. Keep the terminal open while using the app. Press `Ctrl+C` to stop the server.
 
-If PowerShell blocks npm scripts, use the VS Code terminal dropdown to open **Command Prompt**, or use `npm.cmd` in place of `npm`. If port 3000 is busy, enter `set PORT=3001` in Command Prompt before `npm start` and open the printed URL. On macOS or Linux, the build and start commands are the same. Set CXX to a C++17 compiler executable if it has a different name.
+If port 3000 is already in use, set the `PORT` environment variable before starting the server.
 
-## First demonstration
+**Windows PowerShell:**
 
-Choose an example in the input panel. **Fibonacci sum** loads and runs at K = 4. The other examples load and run at K = 2. After editing the source or budget, click **Run analysis**. The comparison table shows all three results. Switch the graph's coloring selector to see each vertex order and open **Assignments and edges** to inspect the register mapping.
+```powershell
+$env:PORT = "3001"
+npm start
+```
 
-| Example at K = 2 | What to demonstrate |
-| --- | --- |
-| Register reuse | The only edge is a–b. Variables c and d can both reuse R1. Change K to 1 to demonstrate a proven shortage. |
-| Greedy misses a fit | Source-order Greedy and Backtracking fit in 2 colors. Degree-first Greedy uses 3. |
-| Three live values | a, b and c are all live after line 3 and form a triangle. Two registers cannot accommodate that triangle. Try K = 3. |
-| Unused write | t is never read, but writing t must preserve a. The graph includes a–t. |
+Then open `http://localhost:3001`.
 
-## Input and allocation model
+### Windows compiler note
 
-Use one instruction per line. Blank lines and comments beginning with `#` are allowed. Identifiers are case-sensitive ASCII letters, digits and underscores, starting with a letter or underscore. The keywords `print` and `return` are reserved. An operand is a previously assigned variable or an optionally negative decimal integer. A program may end with `return operand`, followed by blank lines or comments. Supported forms include
+Make sure the folder containing `g++.exe` is on your `PATH`, then open a new terminal and verify:
+
+```powershell
+g++ --version
+node --version
+npm --version
+```
+
+If `npm` scripts are blocked by PowerShell execution policy, use the VS Code terminal with **Command Prompt**, or invoke `npm.cmd`.
+
+## Run tests and benchmarks
+
+Run the automated tests:
+
+```bash
+npm test
+```
+
+The test suite checks liveness results, interference edges, variable re-use, parser diagnostics, Greedy-vs-Backtracking cases, the search budget, and the Backtracking solver against an independent exhaustive oracle for all 64 simple graphs on four labeled vertices at `K = 2`.
+
+Run the benchmark:
+
+```bash
+npm run benchmark
+```
+
+The benchmark script prints CSV results. To save the output:
+
+```bash
+node scripts/benchmark.mjs > my-results.csv
+```
+
+The checked-in `benchmark-results.csv` contains a recorded benchmark run. Timing values depend on hardware, compiler, build flags and system load; treat them as measurements from that environment, not universal performance claims.
+
+## Run the C++ engine separately
+
+Build only the native engine:
+
+```bash
+npm run engine
+```
+
+On Windows, run an example with:
+
+```powershell
+build\allocator.exe 2 examples\reuse.tac
+```
+
+On macOS or Linux:
+
+```bash
+./build/allocator 2 examples/reuse.tac
+```
+
+The CLI prints a JSON result containing the liveness trace, graph information, and coloring results.
+
+## TAC input model and current limitations
+
+The engine intentionally supports a small, straight-line subset of three-address code:
 
 ```text
 a = 10
@@ -45,70 +248,57 @@ print c
 return c
 ```
 
-Binary operators are +, -, * and /. Each assignment accepts at most one binary operator. The engine analyzes operand use without evaluating arithmetic. Every variable must be assigned before use. Values die at program exit. Each variable name gets one graph vertex across all its definitions. This conservative choice can introduce extra constraints compared with splitting individual live ranges. All destinations, including unused ones, must be written. Destinations may reuse a source register after its last read. Maximum input is 16 KiB, 250 instructions, 256 bytes per instruction and 100 distinct variables. K ranges from 1 to 16.
+- One instruction per line; blank lines and `#` comments are allowed.
+- Identifiers are case-sensitive and use ASCII letters, digits and underscores; the first character must be a letter or underscore.
+- Operands are previously assigned variables or optionally negative decimal integers.
+- Supported statements are assignments, `print operand`, and an optional final `return operand`.
+- Assignments support at most one binary operator: `+`, `-`, `*`, or `/`.
+- Variables must be assigned before they are read.
+- The parser does not evaluate arithmetic expressions.
+- Control flow (branches, loops and multiple basic blocks), register classes, machine constraints, and actual machine-code generation are outside the current scope.
+- Each variable name maps to one graph vertex across its definitions; this can be more conservative than splitting individual live ranges.
+- Input limits: 16 KiB source, 250 instructions, 256 characters per instruction, 100 variables; `K` is from 1 to 16.
+- Backtracking has a 100,000-assignment search budget.
 
-## How the algorithms work
+## Repository structure
 
-1. **Liveness.** Walk backward once. OUT is the next instruction's IN. Compute IN = USE ∪ (OUT − DEF). Since all successors are the next instruction, one reverse pass is sufficient.
-2. **Interference.** Create a vertex for every destination. For every write to x, add an undirected edge to every other variable live after the instruction. All uses have an earlier definition. This captures variables that must coexist, including a dead write that could overwrite a live register. A register used for an operand can be reused for a result if that operand dies.
-3. **Greedy.** Run the same smallest-available-color algorithm twice. Source order visits variables by their first assignment, ignoring later reassignments. Degree-first order visits vertices by descending degree and breaks ties alphabetically. Both runs check the same edge constraints and compare their color counts with K. A valid coloring may exceed the budget.
-4. **Backtracking.** Use degree-first order with alphabetical tie-breaking and try colors in increasing order within K. Prune equivalent color names by trying at most one previously unused color. Success establishes feasibility for that K. Exhausting the search proves infeasibility. Hitting 100,000 attempted assignments gives an inconclusive result. Backtracking stops at the first valid assignment, so it does not necessarily minimize colors.
-5. **Spill recommendation.** After proven infeasibility, suggest the highest-degree variable, with alphabetical tie-breaking. This is a first candidate. There is no load/store rewriting or minimum-spill guarantee.
-
-## Tests and experimental results
-
-```bat
-npm test
-npm run benchmark
+```text
+register-lab/
+├── engine/
+│   ├── analysis.cpp
+│   ├── analyzer.hpp
+│   ├── coloring.cpp
+│   └── main.cpp
+├── web/
+│   ├── Graph.jsx
+│   ├── main.jsx
+│   └── style.css
+├── scripts/
+│   ├── benchmark.mjs
+│   ├── build-engine.mjs
+│   └── run-engine.mjs
+├── examples/
+├── tests/
+├── docs/
+│   ├── architecture.svg
+│   └── images/
+│       └── register-lab-workbench.webp
+├── server.mjs
+├── package.json
+├── package-lock.json
+└── README.md
 ```
 
-The tests check the guide's liveness table, dead writes, reassignments, syntax and range errors, the search cap and all 64 labeled simple graphs on four vertices against an independent exhaustive two-coloring oracle. The benchmark prints CSV. For clean redirection use `node scripts/benchmark.mjs > my-results.csv` after a build.
+## Learning outcomes
 
-The measured results below come from a Windows run with MSYS2 g++ 13.2.0 at `-O2`. The CSV includes median timings from 21 fresh engine runs per case. Timers cover coloring and its working storage. The assignment count tracks accepted trial placements, including later undos.
+This project demonstrates the practical connection between compiler analysis and graph algorithms:
 
-| Case | K | Greedy source order | Greedy degree-first | Backtracking |
-| --- | ---: | --- | --- | --- |
-| Register reuse | 2 | 2, fits | 2, fits | 2, fits |
-| Greedy misses a fit | 2 | 2, fits | 3, over | 2, fits |
-| Three live values | 2 | 3, over | 3, over | Impossible |
-| Unused write | 2 | 2, fits | 2, fits | 2, fits |
-| Fibonacci sum | 4 | 3, fits | 3, fits | 3, fits |
-| Clique of 4 | 3 | 4, over | 4, over | Impossible |
-| Clique of 8 | 7 | 8, over | 8, over | Impossible |
-| Clique of 16 | 15 | 16, over | 16, over | Impossible |
+- Translating program-variable liveness into graph constraints.
+- Modeling register assignment as a graph-coloring problem.
+- Comparing a fast heuristic with a search-based method.
+- Understanding why Greedy results depend on vertex ordering.
+- Using test cases and small exhaustive checks to validate algorithm behavior.
 
-In **Greedy misses a fit**, the interference graph is the path e–a–c–d–b–f. Source order follows the path, so Greedy alternates between two colors. Degree-first Greedy assigns R1 to b and R2 to c before it reaches d. Both are neighbors of d, so d needs R3.
+## Disclaimer
 
-### Complexity for this implementation
-
-Let N be instructions, V variables, E distinct undirected edges and K the budget. Variable-name operations below treat bounded-length names as keys.
-
-| Stage | Time and storage |
-| --- | --- |
-| Liveness | Copying IN and OUT sets costs up to O(NV) across the pass. A constant number of tree updates per instruction adds O(N log(V+1)). Stored live sets occupy O(NV) space. |
-| Graph | Each write scans its LIVE-OUT set. If S is the sum of those sizes over writes, balanced-tree insertions cost O((V+S) log(V+1)). Building indexed adjacency lists adds O((V+E) log(V+1)). Graph storage is O(V+E). |
-| Vertex order and Greedy | Stable degree sorting costs O(V log(V+1)) with the usual sort buffer. After ordering, the timestamp array gives O(V+E) coloring time and O(V) extra storage. |
-| Backtracking | Exponential search in the worst case. There are at most 1+K+…+K^V search nodes before pruning or the cap. At each nonterminal node this implementation marks neighbor colors and scans up to K choices. Recursive work arrays can occupy O(VK) space. |
-
-## Run the C++ engine by itself
-
-From the project folder, run `npm run engine` to compile just the engine. If Node is unavailable, compile the three C++ source files directly in Command Prompt:
-
-```bat
-if not exist build mkdir build
-g++ -std=c++17 -O2 engine/main.cpp engine/analysis.cpp engine/coloring.cpp -o build/allocator.exe
-build\allocator.exe 2 examples\reuse.tac
-```
-
-On Linux or macOS, use `./build/allocator 2 examples/reuse.tac` after the npm engine build. The CLI prints JSON. Arrays of colors and the integer endpoints of edges use the alphabetical variable order in `names`. The `greedy` result and `order` fields describe degree-first Greedy. The additional `greedySource` result and `sourceOrder` fields describe first-definition order. Backtracking uses `order`. Omitting the input file reads TAC from standard input.
-
-## Code map
-
-| Location | Responsibility |
-| --- | --- |
-| engine/analysis.cpp | TAC parser, USE/DEF, liveness and interference graph |
-| engine/coloring.cpp | Greedy, bounded Backtracking, validity checking and timing |
-| engine/main.cpp | CLI, JSON results and first spill recommendation |
-| server.mjs | POST /api/analyze with code and k, native process handling and static hosting |
-| web/ | React interface, graph controls, comparison and liveness trace |
-| examples/, tests/, scripts/ | Demo inputs, regression tests, compilation and repeatable experiments |
+Register Lab is a student course project and an educational visualization of register allocation concepts. It is not a complete production compiler or a machine-code register allocator.
