@@ -1,0 +1,9 @@
+case,V,E,K,greedy_colors,exact_result,exact_assignments,greedy_median_us,exact_median_us,greedy_result,greedy_source_colors,greedy_source_result,greedy_source_median_us
+reuse,4,1,2,2,fits,4,0.400,1.200,fits,2,fits,0.200
+greedy-miss,6,5,2,3,fits,8,0.500,1.100,over,2,fits,0.300
+shortage,5,4,2,3,impossible,2,0.500,1.100,over,3,over,0.300
+dead-write,2,1,2,2,fits,2,0.500,0.500,fits,2,fits,0.200
+fibonacci-sum,6,8,4,3,fits,6,0.500,1.200,fits,3,fits,0.300
+clique-4,4,6,3,4,impossible,3,0.500,1.700,over,4,over,0.200
+clique-8,8,28,7,8,impossible,7,0.600,1.600,over,8,over,0.300
+clique-16,16,120,15,16,impossible,15,1.300,3.200,over,16,over,0.600
